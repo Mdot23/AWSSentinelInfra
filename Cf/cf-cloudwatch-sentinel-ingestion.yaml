@@ -1,0 +1,20 @@
+AWSTemplate::TemplateFormatVersion: '2010-09-09'
+Description: 'CloudFormation template for deploying CloudWatch Sentinel Ingestion resources.'
+
+Parameters:
+  ManagedResourcePrefix:
+    Type: String
+    Description: 'Prefix for naming managed resources.'
+
+  Resources:
+  Type: s3Bucket:
+    Type: AWS::S3::Bucket
+    Properties: 
+      BucketName: !Sub "centralized-cw-logs-${AWS::Region}"
+      LifecycleConfiguration: 
+      NotificationConfiguration: 
+      VersioningConfiguration: 
+      WebsiteConfiguration: 
+      Tags:
+        - Key: key
+          Value: value  
