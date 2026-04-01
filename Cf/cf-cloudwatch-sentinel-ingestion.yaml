@@ -1,20 +1,50 @@
 AWSTemplate::TemplateFormatVersion: '2010-09-09'
 Description: 'CloudFormation template for deploying CloudWatch Sentinel Ingestion resources.'
 
-Parameters:
-  ManagedResourcePrefix:
-    Type: String
-    Description: 'Prefix for naming managed resources.'
+Resources:
+  SentinelLogQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: "sentinel-cloudwatch-logs-queue"
+      VisibilityTimeout: 300    
 
-  Resources:
-  Type: s3Bucket:
+  SentinelQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref SentinelLogQueue
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: "s3.amazonaws.com"
+            Action: "sqs:SendMessage"
+            Resource: !GetAtt SentinelLogQueue.Arn
+            Condition:
+              ArnLike:
+                aws:SourceArn: !Sub "arn:aws:s3:::centralized-cw-logs-${AWS::Region}"
+
+  SentinelLogBucket:
     Type: AWS::S3::Bucket
+    DependsOn: SentinelQueuePolicy 
     Properties: 
       BucketName: !Sub "centralized-cw-logs-${AWS::Region}"
+      VersioningConfiguration:
+        Status: Enabled
       LifecycleConfiguration: 
+        Rules:
+          - Id: ExpireLogsAfter30Days
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7 
       NotificationConfiguration: 
-      VersioningConfiguration: 
-      WebsiteConfiguration: 
+        QueueConfigurations:
+          - Event: "s3:ObjectCreated:*"
+            Queue: !GetAtt SentinelLogQueue.Arn
       Tags:
-        - Key: key
-          Value: value  
+        - Key: Application
+          Value: Sentinel
